@@ -1,8 +1,11 @@
-import React, { useState, useEffect, useCallback, useContext } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, FlatList, ActivityIndicator, TouchableOpacity, Linking, Alert } from 'react-native';
+import React, { useState, useEffect, useCallback, useContext, useRef } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, FlatList, ActivityIndicator, TouchableOpacity, Linking, Alert, Animated } from 'react-native';
 import { API_BASE_URL } from '../utils/api';
 import { UserContext } from '../contexts/UserContext';
-import { COLORS, SIZES, FONTS, RADIUS } from '../constants/theme';
+import { ThemeContext } from '../contexts/ThemeContext';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SIZES, FONTS, RADIUS } from '../constants/theme';
+import { Ionicons } from '@expo/vector-icons';
 import moment from 'moment';
 
 const formatActivityDate = (dateValue) => {
@@ -19,12 +22,59 @@ const formatActivityDate = (dateValue) => {
   return `${datePart} at ${m.format('hh:mm A')}`;
 };
 
-const ActivityFeedScreen = ({ route, navigation }) => {
+const AnimatedActivityCard = ({ item, onPress }) => {
+  const { colors, theme } = useContext(ThemeContext);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 400,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 400,
+        useNativeDriver: true,
+      })
+    ]).start();
+  }, []);
+
+  const isPayment = item.category === 'Settlement';
+  
+  return (
+    <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+      <TouchableOpacity style={[styles.activityCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]} onPress={onPress}>
+        <View style={[styles.iconContainer, { backgroundColor: isPayment ? 'rgba(16, 185, 129, 0.12)' : 'rgba(139, 92, 246, 0.12)' }]}>
+          <Text style={styles.icon}>{isPayment ? '💸' : '🛒'}</Text>
+        </View>
+        <View style={styles.contentContainer}>
+          <Text style={[styles.title, { color: colors.textLight }]}>
+            <Text style={[styles.bold, { color: colors.text }]}>{item.Payer?.name || 'Someone'}</Text> {isPayment ? 'paid' : 'added'} <Text style={[styles.boldAmount, { color: colors.text }]}>AED {parseFloat(item.amount).toFixed(2)}</Text>
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+            {isPayment ? 'Settle Up' : (item.description || item.category)}
+          </Text>
+          <Text style={[styles.date, { color: colors.textMuted }]}>{formatActivityDate(item.createdAt)}</Text>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
+
+const ActivityFeedScreen = ({ navigation }) => {
   const [activity, setActivity] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const { groupId } = route.params || {};
-  const { user } = useContext(UserContext);
+  const { user, activeGroup } = useContext(UserContext);
+  const { colors, theme } = useContext(ThemeContext);
+  const groupId = activeGroup?.id;
+
+  // Screen entrance transitions
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
 
   const fetchActivity = useCallback(async () => {
     if (!groupId) return;
@@ -40,11 +90,23 @@ const ActivityFeedScreen = ({ route, navigation }) => {
   }, [groupId]);
 
   useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    if (groupId) {
       fetchActivity();
-    });
-    return unsubscribe;
-  }, [navigation, fetchActivity]);
+    }
+  }, [groupId, fetchActivity]);
 
   const confirmDelete = async (id) => {
     try {
@@ -88,75 +150,129 @@ const ActivityFeedScreen = ({ route, navigation }) => {
     );
   };
 
-  const renderItem = ({ item }) => {
-    const isPayment = item.category === 'Settlement';
-    
-    return (
-      <TouchableOpacity style={styles.activityCard} onPress={() => handleExpensePress(item)}>
-        <View style={styles.iconContainer}>
-          <Text style={styles.icon}>{isPayment ? '💸' : '🛒'}</Text>
-        </View>
-        <View style={styles.contentContainer}>
-          <Text style={styles.title}>
-            <Text style={styles.bold}>{item.Payer?.name || 'Someone'}</Text> {isPayment ? 'paid' : 'added'} <Text style={styles.bold}>AED {parseFloat(item.amount).toFixed(2)}</Text>
-          </Text>
-          <Text style={styles.subtitle}>
-            {isPayment ? 'Settle Up' : (item.description || item.category)}
-          </Text>
-          <Text style={styles.date}>{formatActivityDate(item.createdAt)}</Text>
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
   const handleExport = () => {
-    // Open URL in device browser to trigger download
     Linking.openURL(`${API_BASE_URL}/groups/${groupId}/export`).catch(err => console.error("Couldn't load page", err));
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Room History</Text>
-          <TouchableOpacity onPress={handleExport} style={styles.exportButton}>
-            <Text style={styles.exportButtonText}>Export CSV</Text>
-          </TouchableOpacity>
-        </View>
+  const gradientColors = theme === 'dark' ? ['#0F0C20', '#070913'] : ['#E0E7FF', '#F8FAFC'];
 
-        {loading ? (
-          <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 40 }} />
-        ) : (
-          <FlatList
-            data={activity}
-            keyExtractor={item => item.id}
-            renderItem={renderItem}
-            contentContainerStyle={styles.listContainer}
-            ListEmptyComponent={<Text style={styles.emptyText}>No activity in this room yet.</Text>}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+  if (!activeGroup) {
+    return (
+      <LinearGradient colors={gradientColors} style={styles.linearContainer}>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.placeholderContainer}>
+            <Ionicons name="people-outline" size={64} color={colors.textMuted} style={{ marginBottom: 16, opacity: 0.5 }} />
+            <Text style={[styles.placeholderText, { color: colors.text }]}>No Room Selected</Text>
+            <Text style={[styles.placeholderSubtitle, { color: colors.textLight }]}>Go to the Rooms tab to select or create a room.</Text>
+          </View>
+        </SafeAreaView>
+      </LinearGradient>
+    );
+  }
+
+  return (
+    <LinearGradient colors={gradientColors} style={styles.linearContainer}>
+      <SafeAreaView style={styles.safeArea}>
+        <Animated.View style={[styles.container, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+          <View style={styles.header}>
+            <View>
+              <Text style={[styles.headerTitle, { color: colors.text }]}>Room History</Text>
+              <Text style={[styles.headerSubtitle, { color: colors.textLight }]}>{activeGroup.name}</Text>
+            </View>
+            <TouchableOpacity onPress={handleExport} style={[styles.exportButton, { backgroundColor: 'rgba(139, 92, 246, 0.12)', borderColor: 'rgba(139, 92, 246, 0.25)' }]}>
+              <Text style={[styles.exportButtonText, { color: colors.primary }]}>Export CSV</Text>
+            </TouchableOpacity>
+          </View>
+
+          {loading ? (
+            <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+          ) : (
+            <FlatList
+              data={activity}
+              keyExtractor={item => item.id}
+              renderItem={({ item }) => (
+                <AnimatedActivityCard 
+                  item={item} 
+                  onPress={() => handleExpensePress(item)} 
+                />
+              )}
+              contentContainerStyle={styles.listContainer}
+              ListEmptyComponent={<Text style={[styles.emptyText, { color: colors.textMuted }]}>No activity in this room yet.</Text>}
+            />
+          )}
+        </Animated.View>
+      </SafeAreaView>
+    </LinearGradient>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  linearContainer: {
+    flex: 1,
+  },
+  safeArea: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10 },
-  headerTitle: { fontSize: FONTS.h2, fontWeight: 'bold', color: COLORS.text },
-  exportButton: { backgroundColor: '#F3E8FF', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 },
-  exportButtonText: { color: COLORS.primary, fontWeight: 'bold', fontSize: FONTS.small },
-  listContainer: { padding: 20 },
-  activityCard: { flexDirection: 'row', backgroundColor: COLORS.card, padding: 16, borderRadius: 12, marginBottom: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2, borderWidth: 1, borderColor: '#E8EAED' },
-  iconContainer: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F1F3F4', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-  icon: { fontSize: FONTS.h3 },
+  headerTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+  headerSubtitle: {
+    fontSize: 14,
+    fontWeight: '400',
+    marginTop: 2,
+  },
+  exportButton: { 
+    paddingHorizontal: 16, 
+    paddingVertical: 10, 
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  exportButtonText: { fontWeight: '600', fontSize: FONTS.small },
+  placeholderContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  placeholderText: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  placeholderSubtitle: {
+    fontSize: 14,
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  listContainer: { padding: 20, paddingBottom: 110 },
+  activityCard: { 
+    flexDirection: 'row', 
+    padding: 16, 
+    borderRadius: 16, 
+    marginBottom: 12, 
+    borderWidth: 1, 
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  iconContainer: { 
+    width: 44, 
+    height: 44, 
+    borderRadius: 12, 
+    justifyContent: 'center', 
+    alignItems: 'center', 
+    marginRight: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.02)',
+  },
+  icon: { fontSize: 20 },
   contentContainer: { flex: 1, justifyContent: 'center' },
-  title: { fontSize: FONTS.p, color: COLORS.text, marginBottom: 4 },
-  bold: { fontWeight: 'bold' },
-  subtitle: { fontSize: FONTS.small, color: COLORS.textLight, marginBottom: 4 },
-  date: { fontSize: FONTS.tiny, color: COLORS.textMuted },
-  emptyText: { textAlign: 'center', color: COLORS.textMuted, marginTop: 40, fontStyle: 'italic' }
+  title: { fontSize: FONTS.p, marginBottom: 4 },
+  bold: { fontWeight: '600' },
+  boldAmount: { fontWeight: '600' },
+  subtitle: { fontSize: FONTS.small, fontWeight: '500', marginBottom: 4 },
+  date: { fontSize: FONTS.tiny, fontWeight: '400' },
+  emptyText: { textAlign: 'center', marginTop: 40, fontStyle: 'italic', fontSize: FONTS.small }
 });
 
 export default ActivityFeedScreen;

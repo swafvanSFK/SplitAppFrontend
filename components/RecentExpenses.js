@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SIZES, FONTS, RADIUS } from '../constants/theme';
+import { SIZES, FONTS, RADIUS } from '../constants/theme';
+import { ThemeContext } from '../contexts/ThemeContext';
 import CurrencySymbol from './CurrencySymbol';
 import moment from 'moment';
 
@@ -17,15 +18,10 @@ const formatDate = (dateValue) => {
   }
 };
 
-const DUMMY_EXPENSES = [
-  { id: '1', description: 'Groceries at Whole Foods', amount: 85.50, category: 'Food', paidBy: 'You', date: 'Oct 24' },
-  { id: '2', description: 'Electric Bill', amount: 120.00, category: 'Utilities', paidBy: 'Alex', date: 'Oct 22' },
-  { id: '3', description: 'Pizza Night', amount: 45.00, category: 'Food', paidBy: 'Sarah', date: 'Oct 20' },
-];
-
 const RecentExpenses = ({ expenses }) => {
   const [showAll, setShowAll] = useState(false);
-  const data = expenses && expenses.length > 0 ? expenses : DUMMY_EXPENSES;
+  const { colors, theme } = useContext(ThemeContext);
+  const data = expenses || [];
   
   // Limit to 4 items if not showing all
   const dataToRender = showAll ? data : data.slice(0, 4);
@@ -33,45 +29,60 @@ const RecentExpenses = ({ expenses }) => {
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.headerTitle}>Recent Expenses</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Recent Expenses</Text>
         {data.length > 4 && (
           <TouchableOpacity onPress={() => setShowAll(!showAll)}>
-            <Text style={styles.viewAllText}>{showAll ? 'Show Less' : 'View All'}</Text>
+            <Text style={[styles.viewAllText, { color: colors.primary }]}>{showAll ? 'Show Less' : 'View All'}</Text>
           </TouchableOpacity>
         )}
       </View>
-      {dataToRender.map((item, index) => {
-        // Just alternating colors for dummy aesthetics
-        const colors = ['#EBE5FC', '#FCE7E7', '#E5F0FF'];
-        const iconColors = ['#4C1D95', '#BE123C', '#1E3A8A'];
-        const icons = ['basket-outline', 'restaurant-outline', 'wine-outline'];
-        const bgColor = colors[index % colors.length];
-        const iconColor = iconColors[index % iconColors.length];
-        const iconName = icons[index % icons.length];
+      {data.length === 0 ? (
+        <Text style={[styles.emptyText, { color: colors.textMuted }]}>No recent expenses in this room.</Text>
+      ) : (
+        dataToRender.map((item, index) => {
+          // High fidelity alternating transparent backgrounds
+          const backdropColors = theme === 'dark' ? [
+            'rgba(139, 92, 246, 0.12)', // Violet
+            'rgba(239, 68, 68, 0.12)',   // Red
+            'rgba(59, 130, 246, 0.12)'   // Blue
+          ] : [
+            'rgba(124, 58, 237, 0.08)',
+            'rgba(239, 68, 68, 0.08)',
+            'rgba(59, 130, 246, 0.08)'
+          ];
+          const iconColors = [
+            colors.primary,
+            colors.negative,
+            '#3B82F6'
+          ];
+          const icons = ['basket-outline', 'restaurant-outline', 'wine-outline'];
+          const bgColor = backdropColors[index % backdropColors.length];
+          const iconColor = iconColors[index % iconColors.length];
+          const iconName = icons[index % icons.length];
 
-        return (
-          <View key={item.id} style={styles.expenseItem}>
-            <View style={[styles.iconContainer, { backgroundColor: bgColor }]}>
-              <Ionicons name={iconName} size={20} color={iconColor} />
+          return (
+            <View key={item.id} style={[styles.expenseItem, { borderBottomColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)' }]}>
+              <View style={[styles.iconContainer, { backgroundColor: bgColor }]}>
+                <Ionicons name={iconName} size={20} color={iconColor} />
+              </View>
+              <View style={styles.expenseDetails}>
+                <Text style={[styles.expenseDescription, { color: colors.text }]}>{item.description}</Text>
+                <Text style={[styles.expenseMeta, { color: colors.textLight }]}>Paid by {item.paidBy === 'You' ? 'You' : item.paidBy} • {formatDate(item.date)}</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <CurrencySymbol size={12} color={colors.text} style={{ marginRight: 2 }} />
+                <Text style={[styles.expenseAmount, { color: colors.text }]}>{parseFloat(item.amount).toFixed(2)}</Text>
+              </View>
             </View>
-            <View style={styles.expenseDetails}>
-              <Text style={styles.expenseDescription}>{item.description}</Text>
-              <Text style={styles.expenseMeta}>Paid by {item.paidBy === 'You' ? 'You' : item.paidBy} • {formatDate(item.date)}</Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <CurrencySymbol size={16} color={COLORS.primaryDark} style={{ marginRight: 2 }} />
-              <Text style={styles.expenseAmount}>{parseFloat(item.amount).toFixed(2)}</Text>
-            </View>
-          </View>
-        );
-      })}
+          );
+        })
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 10,
     paddingHorizontal: SIZES.xl,
     flex: 1,
   },
@@ -83,13 +94,12 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: FONTS.h3,
-    fontWeight: 'bold',
-    color: COLORS.text,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
   viewAllText: {
     fontSize: FONTS.small,
-    fontWeight: 'bold',
-    color: COLORS.primaryDark,
+    fontWeight: '600',
     textDecorationLine: 'underline',
   },
   expenseItem: {
@@ -97,12 +107,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
   },
   iconContainer: {
     width: 48,
     height: 48,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: SIZES.md,
@@ -113,18 +122,22 @@ const styles = StyleSheet.create({
   expenseDescription: {
     fontSize: FONTS.p,
     fontWeight: '600',
-    color: COLORS.text,
     marginBottom: 4,
   },
   expenseMeta: {
     fontSize: FONTS.tiny,
-    fontWeight: '600',
-    color: COLORS.textLight,
+    fontWeight: '400',
   },
   expenseAmount: {
     fontSize: FONTS.p,
-    fontWeight: '800',
-    color: COLORS.primaryDark,
+    fontWeight: '600',
+  },
+  emptyText: {
+    fontSize: FONTS.small,
+    color: '#94A3B8',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    paddingVertical: 20,
   },
 });
 

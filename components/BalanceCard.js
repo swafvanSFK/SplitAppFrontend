@@ -1,18 +1,22 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SIZES, FONTS, RADIUS } from '../constants/theme';
+import { SIZES, FONTS, RADIUS } from '../constants/theme';
+import { ThemeContext } from '../contexts/ThemeContext';
+
 const BalanceCard = ({ title, amount, isPositive }) => {
+  const { colors } = useContext(ThemeContext);
+
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
       <Ionicons 
         name={isPositive ? "wallet-outline" : "stats-chart-outline"} 
-        size={20} 
-        color={isPositive ? COLORS.primaryDark : COLORS.negative} 
+        size={24} 
+        color={isPositive ? colors.positive : colors.negative} 
         style={styles.icon} 
       />
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.amount}>AED {amount.toFixed(2)}</Text>
+      <Text style={[styles.title, { color: colors.textLabel }]}>{title}</Text>
+      <Text style={[styles.amount, { color: colors.text }]}>AED {amount.toFixed(2)}</Text>
     </View>
   );
 };
@@ -23,25 +27,25 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: RADIUS.lg,
     marginHorizontal: SIZES.sm,
-    backgroundColor: COLORS.card,
+    borderWidth: 1,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4,
   },
   icon: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   title: {
     fontSize: FONTS.tiny,
-    color: COLORS.textLabel,
     fontWeight: '700',
     marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   amount: {
-    fontSize: FONTS.h2,
-    color: COLORS.text,
+    fontSize: 20,
     fontWeight: '800',
     letterSpacing: -0.5,
   },

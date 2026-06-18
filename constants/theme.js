@@ -1,13 +1,14 @@
 export const COLORS = {
-  primary: '#7C3AED',
-  primaryDark: '#311068',
-  background: '#FAFAFA',
-  card: '#FFFFFF',
-  text: '#0F172A',
-  textLight: '#475569',
-  textMuted: '#94A3B8',
-  textLabel: '#334155',
-  iconDark: '#1E1B4B',
+  primary: '#8B5CF6',
+  primaryDark: '#6D28D9',
+  background: '#070913',
+  card: 'rgba(18, 24, 43, 0.75)',
+  cardBorder: 'rgba(255, 255, 255, 0.08)',
+  text: '#F8FAFC',
+  textLight: '#94A3B8',
+  textMuted: '#64748B',
+  textLabel: '#CBD5E1',
+  iconDark: '#A78BFA',
   positive: '#10B981',
   negative: '#EF4444',
 };
@@ -22,13 +23,13 @@ export const SIZES = {
 };
 
 export const FONTS = {
-  h1: 32,
-  h2: 22,
-  h3: 20,
-  p: 16,
-  small: 14,
-  tiny: 12,
-  huge: 56,
+  h1: 24,
+  h2: 18,
+  h3: 16,
+  p: 14,
+  small: 12,
+  tiny: 10,
+  huge: 40,
 };
 
 export const RADIUS = {
